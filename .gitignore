@@ -1,0 +1,25 @@
+# never commit game files or code generated from them
+in/*
+!in/.gitkeep
+gen/
+Data/
+kof2002um/
+*.exe
+!prepare_data/KOF2002UM_PrepareData.exe
+*.dll
+*.wmv
+*.mp4
+*.pak
+*.xwb
+*.xsb
+# build output
+build/
+prepare_data/src/libs/
+prepare_data/src/app.res
+kof.elf
+kof.velf
+eboot.bin
+param.sfo
+*.vpk
+*.zip
+__pycache__/

@@ -10,6 +10,7 @@ The port now uses the **DRM-free GOG version** of the game.
 - Uses the GOG `.exe` as it is. There is no protection to remove.
 - `KOF2002UM_PrepareData.exe` now works with the GOG game folder.
 - The main menu and the victory screen now run smoothly.
+- Completed from start to finish on a real PS Vita.
 
 ### Updating from v1.0
 You need the GOG version. Build the `.vpk` again, prepare the data again with the new `KOF2002UM_PrepareData.exe`, and copy the new `kof2002um` folder to `ux0:data/`.

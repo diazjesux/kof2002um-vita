@@ -37,6 +37,7 @@ It is not emulated: the original Windows program is translated to C and compiled
 ## Features
 
 - Runs smoothly in fights, menus and the victory screen.
+- Completed from start to finish on a real PS Vita.
 - Single-player modes, with music, voices and sound effects.
 - Intro and ending videos, played by the Vita's own video player.
 - Widescreen: menus fill the screen, and fights are 4:3 with the game's border art on the sides.

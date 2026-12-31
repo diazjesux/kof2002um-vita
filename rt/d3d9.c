@@ -306,7 +306,7 @@ static void d_SetIndices(void){ prof_hit("call SetIndices"); D3DObj *b = obj_of(
 static void d_SetScissorRect(void){ memcpy(S.scissor, MEM + ARG(1), 16); RET(0, 2); }
 static void d_DrawPrimitive(void){ sw_draw(ARG(1), ARG(2), ARG(3), 0, 0, 0, 0); RET(0, 4); }
 static void d_DrawIndexedPrimitive(void){ sw_draw(ARG(1), ARG(5), ARG(6), 1, ARG(2), 0, 0); RET(0, 7); }
-static void d_DrawPrimitiveUP(void){ sw_draw_up(ARG(1), ARG(2), ARG(3), ARG(4), 0, 0); RET(0, 5); }
+static void d_DrawPrimitiveUP(void){ if (DRAW_CAPTURE && DRAW_CAPTURE(ARG(1), ARG(2), ARG(3), ARG(4))){ RET(0, 5); return; } sw_draw_up(ARG(1), ARG(2), ARG(3), ARG(4), 0, 0); RET(0, 5); }
 static void d_DrawIndexedPrimitiveUP(void){ sw_draw_up(ARG(1), ARG(4), ARG(7), ARG(8), ARG(5), ARG(6)); RET(0, 9); }
 static void d_UpdateTexture(void){ prof_hit("call UpdateTexture"); sw_copy_tex(obj_of(ARG(1)), obj_of(ARG(2))); RET(0, 3); }
 static void d_StretchRect(void){ prof_hit("call StretchRect"); sw_stretch(obj_of(ARG(1)), ARG(2), obj_of(ARG(3)), ARG(4)); RET(0, 6); }

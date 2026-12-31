@@ -1,6 +1,7 @@
 /* prof.c - perfilador por muestreo: cada 1 ms anota CUR_FN (ultima funcion del juego en la que se entro) */
 #include <pthread.h>
 #include "host.h"
+#include "game_addr.h"
 #include "plat.h"
 
 #define PH 8192
@@ -16,7 +17,7 @@ static void *prof_thread(void *u){
         u32 f = hc >= 0 ? 0xF0000000u | (u32)hc : CUR_FN;   /* dentro de una funcion del sistema (D3D, Win32...) */
         u32 h = (f * 2654435761u) >> 19;
         for (;;){ h &= PH - 1; if (pk[h] == f || !pk[h]){ pk[h] = f; pc_[h]++; break; } h++; }
-        if (f == 0x6d0724u){ extern volatile u32 STRICMP_CALLER; u32 c = STRICMP_CALLER, k = (c * 2654435761u) >> 24;
+        if (f == A_stricmp){ extern volatile u32 STRICMP_CALLER; u32 c = STRICMP_CALLER, k = (c * 2654435761u) >> 24;
             for (int t = 0; t < 256; t++, k++){ k &= 255; if (ck[k] == c || !ck[k]){ ck[k] = c; cc[k]++; break; } } }
         if (++total >= 5000){
             host_log("[perfil] funciones mas frecuentes (5 s):");

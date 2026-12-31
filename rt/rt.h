@@ -78,6 +78,8 @@ void unimpl(u32 addr, const char *txt);
 void trap(u32 addr);
 void cpuid_impl(void);
 
+#include "sse.h"
+
 #define SAVE  do{ R.eax=eax; R.ecx=ecx; R.edx=edx; R.ebx=ebx; R.esp=esp; R.ebp=ebp; R.esi=esi; R.edi=edi; }while(0)
 #define LOAD  do{ eax=R.eax; ecx=R.ecx; edx=R.edx; ebx=R.ebx; esp=R.esp; ebp=R.ebp; esi=R.esi; edi=R.edi; }while(0)
 #define DECL  u32 eax=R.eax, ecx=R.ecx, edx=R.edx, ebx=R.ebx, esp=R.esp, ebp=R.ebp, esi=R.esi, edi=R.edi; \

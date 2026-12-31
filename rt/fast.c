@@ -1,14 +1,15 @@
 /* fast.c - funciones del CRT del juego reemplazadas por versiones nativas (mas rapidas).
  * En la definicion generada se renombra la original a f_XXXX_x86 (ver Makefile.vita). */
 #include "host.h"
+#include "game_addr.h"
 
 volatile u32 STRICMP_CALLER; volatile u32 STRICMP_CALLS;
 static int native_off(void){ static int off = -1; if (off < 0) off = getenv("KOF_NONATIVE") != NULL; return off; }
-void f_6d0724_x86(void); void f_6d1990_x86(void);
+void fn_stricmp_x86(void); void fn_strstr_x86(void);
 /* _strcmpi sin locale (0x6d0724): cdecl (a, b) -> eax */
-void f_6d0724(void){
-    if (native_off()){ f_6d0724_x86(); return; }
-    CUR_FN = 0x6d0724u;
+void fn_stricmp(void){
+    if (native_off()){ fn_stricmp_x86(); return; }
+    CUR_FN = A_stricmp;
     u32 ret_slot = R.esp;
     STRICMP_CALLER = RD32(ret_slot); STRICMP_CALLS++;
     u32 a = RD32(ret_slot + 4), b = RD32(ret_slot + 8);
@@ -33,10 +34,10 @@ static inline int nstricmp(u32 a, u32 b){
 /* 0x6ac300: busca en una lista enlazada (nombre en +0x34, siguiente en +0x8c) los nodos con ese
  * nombre y marca +0x88. Se llama una vez por cada nodo de la misma lista (cuadratico): en
  * escenarios con muchos objetos era ~30% del tiempo del juego. Version nativa equivalente. */
-void f_6ac300_x86(void);
-void f_6ac300(void){
-    if (native_off() || RD32(0x1bdf420u)){ f_6ac300_x86(); return; }   /* locale cambiado: la original */
-    CUR_FN = 0x6ac300u;
+void fn_xuistate_x86(void);
+void fn_xuistate(void){
+    if (native_off() || RD32(A_locale)){ fn_xuistate_x86(); return; }   /* locale cambiado: la original */
+    CUR_FN = A_xuistate;
     u32 sp = R.esp, self = R.ecx, name = RD32(sp + 4), kind = RD32(sp + 8), result = 0;
     STRICMP_CALLS++;
     if (kind == 0x70){
@@ -57,20 +58,31 @@ void f_6ac300(void){
 }
 
 /* 0x6ce2a0: memcpy/memmove del CRT (cdecl dst, src, n -> dst) */
-void f_6ce2a0_x86(void);
-void f_6ce2a0(void){
-    if (native_off()){ f_6ce2a0_x86(); return; }
-    CUR_FN = 0x6ce2a0u;
+void fn_memcpy_x86(void);
+void fn_memcpy(void){
+    if (native_off()){ fn_memcpy_x86(); return; }
+    CUR_FN = A_memcpy;
     u32 sp = R.esp, d = RD32(sp + 4), s = RD32(sp + 8), n = RD32(sp + 12);
     if (n) memmove(MEM + d, MEM + s, n);
     R.eax = d; R.ecx = 0; R.edx = 0;
     R.esp = sp + 4;
 }
+#ifdef A_memcpy2
+void fn_memcpy2_x86(void);
+void fn_memcpy2(void){
+    if (native_off()){ fn_memcpy2_x86(); return; }
+    CUR_FN = A_memcpy2;
+    u32 sp = R.esp, d = RD32(sp + 4), s = RD32(sp + 8), n = RD32(sp + 12);
+    if (n) memmove(MEM + d, MEM + s, n);
+    R.eax = d; R.ecx = 0; R.edx = 0;
+    R.esp = sp + 4;
+}
+#endif
 /* 0x6d1990: strstr del CRT (cdecl str, sub -> puntero o 0) */
 #include <string.h>
-void f_6d1990(void){
-    if (native_off()){ f_6d1990_x86(); return; }
-    CUR_FN = 0x6d1990u;
+void fn_strstr(void){
+    if (native_off()){ fn_strstr_x86(); return; }
+    CUR_FN = A_strstr;
     u32 sp = R.esp, a = RD32(sp + 4), b = RD32(sp + 8);
     const char *r = strstr((const char *)MEM + a, (const char *)MEM + b);
     R.eax = r ? (u32)((const u8 *)r - MEM) : 0;
@@ -80,16 +92,16 @@ void f_6d1990(void){
 /* 0x6b5f30: reproducir la cinematica N (cdecl, bloqueante; el original siempre devuelve 0).
  * En la Vita se usa la copia .mp4 (movie_vita.c); si no hay, la original (que con -user=nomovies
  * no hace nada). Al terminar se hace lo mismo que el final del original. */
-void f_6b5f30_x86(void); void f_675eb0(void); void f_6b5e30(void);
+void fn_movie_x86(void); void fn_inputrefresh(void); void fn_moviestop(void);
 int plat_movie_play(const char *wmv_rel);
-void f_6b5f30(void){
+void fn_movie(void){
     u32 sp = R.esp, idx = RD32(sp + 4);
-    u32 name = idx < 0x3a ? RD32(0x7d8cd0u + 4 * idx) : 0;
-    if (!name || plat_movie_play((const char *)MEM + name) < 0){ f_6b5f30_x86(); return; }
-    CUR_FN = 0x6b5f30u;
-    WR32(0x21e302cu, 0);
-    R.esp -= 4; WR32(R.esp, 0); f_675eb0();
-    R.esp -= 4; WR32(R.esp, 0); f_6b5e30();
+    u32 name = idx < 0x3a ? RD32(A_movietab + 4 * idx) : 0;
+    if (!name || plat_movie_play((const char *)MEM + name) < 0){ fn_movie_x86(); return; }
+    CUR_FN = A_movie;
+    WR32(A_movieflag, 0);
+    R.esp -= 4; WR32(R.esp, 0); fn_inputrefresh();
+    R.esp -= 4; WR32(R.esp, 0); fn_moviestop();
     R.eax = 0;
     R.esp = sp + 4;
 }
@@ -98,7 +110,7 @@ void f_6b5f30(void){
  * usuario. Fuera de la pelea (menus, seleccion, pausa) se ignora la configuracion para confirmar,
  * regresar, start y direcciones: X = confirmar, O = regresar siempre, aunque el usuario haya
  * cambiado esos botones. Asi no se puede "perder" el boton de seleccionar. En la pelea, la suya. */
-void f_676460_x86(void);
+void fn_actions_x86(void);
 static int btn_guard_off(void){
     static int off = -1;
     if (off < 0){ off = getenv("KOF_NOGUARD") != NULL; extern const char *plat_game_dir(void); char fn[600]; snprintf(fn, sizeof fn, "%s/sin_proteccion_botones", plat_game_dir()); FILE *f = fopen(fn, "rb"); if (f){ off = 1; fclose(f); } }
@@ -107,35 +119,30 @@ static int btn_guard_off(void){
 volatile u32 GUARD_LOG;
 static void k9_watch(void);
 static int k9_off(void);
-void f_676460(void){
+void fn_actions(void){
     /* protección de botones quitada a peticion del usuario: se usa la configuracion tal cual */
-    f_676460_x86();
+    fn_actions_x86();
     /* KOF 2002 original: el juego lo trae escondido; se activa con la bandera 0x2211b90 */
-    { extern int plat_mode2002(void); static int nm = -1; if (nm < 0) nm = plat_mode2002(); if (nm) MEM[0x2211b90u] = 1; }
-    { static int sw = -2, na; static int a[8], b[8];
-      if (sw == -2){ const char *e = getenv("KOF_CHRSWAP"); na = 0; while (e && na < 8 && sscanf(e, "%x:%x", &a[na], &b[na]) == 2){ na++; e = strchr(e, ','); if (e) e++; } sw = na > 0; }
-      if (getenv("KOF_LOGTEAM")){ static u32 last; u32 v = RD32(0x2209784u) ^ (RD32(0x2209364u) << 1); if (v != last){ last = v; host_log("[equipos] P1 %02x %02x %02x  P2 %02x %02x %02x\n", MEM[0x2209784u], MEM[0x2209785u], MEM[0x2209786u], MEM[0x2209364u], MEM[0x2209365u], MEM[0x2209366u]); } }
-      if (sw){ static const u32 arr[] = { 0x2209784u, 0x2209364u };
-        for (int k = 0; k < na; k++) for (int i = 0; i < 1; i++) for (int j = 0; j < 3; j++) if (MEM[arr[i] + j] == (u8)a[k]) MEM[arr[i] + j] = (u8)b[k]; } }
+    { extern int plat_mode2002(void); static int nm = -1; if (nm < 0) nm = plat_mode2002(); if (nm) MEM[A_mode2002] = 1; }
     if (!k9_off()) k9_watch();
 }
 
 /* 0x6b3270 (thiscall pantalla, nombre, etiqueta): crea una lista de opciones en una pantalla XUI.
  * En GRAPHIC SETTING solo se deja visible BORDER (lstscreen); el foco inicial se pone ahi para
  * que no quede en una opcion oculta (las demas estan fuera de la pantalla, ver el .csv). */
-void f_6b3270_x86(void);
-void f_6b3270(void){
+void fn_xuilist_x86(void);
+void fn_xuilist(void){
     u32 scr = R.ecx, name = RD32(R.esp + 4);
     if (getenv("KOF_LOGLST")) host_log("[lst] pantalla %08x vt %08x '%s'\n", scr, RD32(scr), name ? (const char *)MEM + name : "");
-    int border = RD32(scr) == 0x7344bcu && name && !strcmp((const char *)MEM + name, "lstscreen");
-    f_6b3270_x86();
+    int border = RD32(scr) == A_gfxvt && name && !strcmp((const char *)MEM + name, "lstscreen");
+    fn_xuilist_x86();
     (void)border;
 }
 
 /* 0x6b2280 (thiscall pantalla, elemento con foco): la pantalla sigue el foco de la interfaz XUI.
  * En GRAPHIC SETTING las opciones ocultas no deben recibir el foco: si lo tienen (al entrar, la
  * interfaz pone el foco en FULL SCREEN), se pasa a BORDER. */
-void f_6b2280_x86(void); void f_6abc20(void);
+void fn_xuifocus_x86(void); void fn_xuifind(void);
 static u32 xui_find(u32 xui, const char *name){
     Regs save = R;
     u32 sp = R.esp - 256;
@@ -144,7 +151,7 @@ static u32 xui_find(u32 xui, const char *name){
     R.esp -= 4; WR32(R.esp, sp);
     R.esp -= 4; WR32(R.esp, 0);
     R.ecx = xui;
-    f_6abc20();
+    fn_xuifind();
     u32 r = R.eax;
     R = save;
     return r;
@@ -170,7 +177,7 @@ static void xui_state(u32 xui, const char *group, int kind){
         MEM[n + 0x88] = (c == kind || c == 0x62) ? 1 : 0;
     }
 }
-void f_6b2280(void){
+void fn_xuifocus(void){
     static u32 good_xui, good_el;
     u32 scr = R.ecx, sp = R.esp, el = RD32(sp + 4);
     u32 xui = RD32(scr + 0xc);
@@ -179,7 +186,7 @@ void f_6b2280(void){
         else {
             u32 to = 0; const char *grp = 0;
             if (good_xui == xui && good_el && !gfx_hidden(good_el)){ to = good_el; grp = el_group(good_el); }
-            else if (RD32(scr) == 0x7344bcu){ to = xui_find(xui, "lstborderart:right"); grp = "lstborderart"; }
+            else if (RD32(scr) == A_gfxvt){ to = xui_find(xui, "lstborderart:right"); grp = "lstborderart"; }
             static int logs; if (logs < 10){ logs++; host_log("[menu] foco en opcion oculta '%s' -> '%s'\n", el_group(el), grp ? grp : "?"); }
             if (to && grp){
                 char old[64], nw[64];
@@ -190,15 +197,15 @@ void f_6b2280(void){
             }
         }
     }
-    f_6b2280_x86();
+    fn_xuifocus_x86();
 }
 
 /* 0x6aae30 (thiscall xui, nombre, mostrar, por_grupo): muestra/oculta los elementos de la interfaz
  * cuyo nombre (o grupo) coincide ('*' al final = prefijo). Recorre toda la lista con _stricmp por
  * elemento y se llama muchisimas veces por cuadro en algunas pantallas (12 fps en la Vita). */
-void f_6aae30_x86(void);
-void f_6aae30(void){
-    if (native_off()){ f_6aae30_x86(); return; }
+void fn_xuishow_x86(void);
+void fn_xuishow(void){
+    if (native_off()){ fn_xuishow_x86(); return; }
     u32 sp = R.esp, ret = RD32(sp);
     u32 x = R.ecx, name = RD32(sp + 4);
     u8 show = MEM[sp + 8], bygroup = MEM[sp + 12];
@@ -239,9 +246,9 @@ void f_6aae30(void){
 }
 
 /* 0x6abc20 (thiscall xui, nombre): busca un elemento de la interfaz por nombre (y lo recuerda en +0x4c) */
-void f_6abc20_x86(void);
-void f_6abc20(void){
-    if (native_off()){ f_6abc20_x86(); return; }
+void fn_xuifind_x86(void);
+void fn_xuifind(void){
+    if (native_off()){ fn_xuifind_x86(); return; }
     u32 sp = R.esp, x = R.ecx;
     const char *nm = (const char *)MEM + RD32(sp + 4);
     u32 r = 0;
@@ -252,9 +259,9 @@ void f_6abc20(void){
 }
 
 /* 0x6a9fe0 (thiscall xui, nombre, color): pone color RGB a los elementos que coinciden ('*' = prefijo) */
-void f_6a9fe0_x86(void);
-void f_6a9fe0(void){
-    if (native_off()){ f_6a9fe0_x86(); return; }
+void fn_xuicolor_x86(void);
+void fn_xuicolor(void){
+    if (native_off()){ fn_xuicolor_x86(); return; }
     u32 sp = R.esp, x = R.ecx;
     const char *nm = (const char *)MEM + RD32(sp + 4);
     u32 col = RD32(sp + 8);
@@ -287,6 +294,9 @@ static u8 k9_alt[2], k9_prev[2][3] = {{0xff,0xff,0xff},{0xff,0xff,0xff}};
 static int k9_loads;
 int k9_voice_on;                    /* xact.c: cambia las voces de Nameless por las de K9999 */
 /* personajes extra (K9999 / Orochi Iori): apagados hasta el port sobre el exe 2022 + Enhance */
+#if defined(KOF_EXTRAS) && KOF_EXTRAS
+#error "KOF_EXTRAS: faltan las direcciones de la version de GOG"
+#endif
 #ifndef KOF_EXTRAS
 #define KOF_EXTRAS 0
 #endif

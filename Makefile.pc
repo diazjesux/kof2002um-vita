@@ -1,0 +1,13 @@
+# prueba en Linux: make -f Makefile.pc -j8
+RT := main rt win32 win32b d3d9 sw threads steam galaxy d3dx shader plat_pc prof gdifont xact fast outline pages pak
+RTO := $(patsubst %,build_pc/%.o,$(RT) $(EXTRA))
+CODEO := $(patsubst out/%.c,build_pc/out/%.o,$(wildcard out/*.c))
+kof_pc: $(RTO) $(CODEO)
+	gcc -no-pie -o $@ $^ -lm -lpthread
+code: $(CODEO)
+build_pc/out/%.o: out/%.c rt/rt.h rt/sse.h rt/sse_impl.h
+	@mkdir -p build_pc/out
+	gcc -O1 -foptimize-sibling-calls -w -fno-strict-aliasing -Irt -c $< -o $@
+build_pc/%.o: rt/%.c $(wildcard rt/*.h)
+	@mkdir -p build_pc
+	gcc -O2 -g -w -fno-strict-aliasing -Irt -c $< -o $@

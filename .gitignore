@@ -23,3 +23,7 @@ param.sfo
 *.vpk
 *.zip
 __pycache__/
+# PC test build
+build_pc/
+out/
+kof_pc

@@ -1,4 +1,4 @@
-6e48bf
-6e4926
-6e4b5c
-6e4bd8
+# funciones pegadas a una tabla de datos: el desensamblado lineal no las ve (ver tools/find_seeds.py)
+4800c0
+482120
+6b45e0

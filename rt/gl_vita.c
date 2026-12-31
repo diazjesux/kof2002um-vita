@@ -954,6 +954,37 @@ void sw_draw_up(u32 prim, u32 count, u32 vdata, u32 stride, u32 idata, u32 ifmt)
     draw_any(prim, count, vdata, stride, idata, ifmt);
 }
 
+static void quad_put(const QuadT *q, const float *off, int recolor, u32 color, u8 *d){
+    memcpy(d, q->v, sizeof q->v);
+    if (recolor) for (int i = 0; i < 4; i++) memcpy(d + i * QUAD_STRIDE + QUAD_COLOR, &color, 4);
+    S.vsc[0][3] = q->tx + off[0]; S.vsc[1][3] = q->ty + off[1];
+}
+/* n rectangulos repetidos noff veces: se transforman una vez y las copias solo suman el desplazamiento */
+void sw_draw_quads(const QuadT *q, int n, const float (*off)[2], int noff, int recolor, u32 color, u32 scratch){
+    if (n <= 0 || noff <= 0) return;
+    quad_put(&q[0], off[0], recolor, color, MEM + scratch);
+    draw_any(5, 2, scratch, QUAD_STRIDE, 0, 0);
+    if (!(bactive && btb && bstride == QUAD_STRIDE && bpos_type == 2)){
+        for (int o = 0; o < noff; o++) for (int i = o ? 0 : 1; i < n; i++){ quad_put(&q[i], off[o], recolor, color, MEM + scratch); draw_any(5, 2, scratch, QUAD_STRIDE, 0, 0); }
+        return;
+    }
+    u8 tmp[4 * QUAD_STRIDE]; u32 first = bnv - 6;
+    for (int i = 1; i < n; i++){ quad_put(&q[i], off[0], recolor, color, tmp); append(5, 2, tmp, QUAD_STRIDE); }
+    if (noff == 1) return;
+    u32 nv = (u32)n * 6, need = (bnv + nv * (noff - 1)) * bstride;
+    if (need > bcap){ bcap = need * 2 + 65536; bbuf = realloc(bbuf, bcap); }
+    float p0[3], p1[3];
+    quad_put(&q[0], off[0], 0, 0, tmp); transform_vertex(tmp); memcpy(p0, tmp + bpos_off, 12);
+    for (int o = 1; o < noff; o++){
+        quad_put(&q[0], off[o], 0, 0, tmp); transform_vertex(tmp); memcpy(p1, tmp + bpos_off, 12);
+        float dx = p1[0] - p0[0], dy = p1[1] - p0[1];
+        u8 *d = bbuf + bnv * bstride;
+        memcpy(d, bbuf + first * bstride, nv * bstride);
+        for (u32 i = 0; i < nv; i++, d += bstride){ float *f = (float *)(d + bpos_off); f[0] += dx; f[1] += dy; }
+        bnv += nv; draw_calls += n;
+    }
+}
+
 void sw_clear(u32 count, u32 rects, u32 flags, u32 color){
     gl_flush();
     u64 t0 = plat_time_us();

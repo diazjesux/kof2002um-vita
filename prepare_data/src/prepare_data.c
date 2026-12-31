@@ -2,7 +2,7 @@
  *
  * Drop the game folder on the window. Next to this .exe it creates:
  *   kof2002um\kof.pak                                 all the game data, uncompressed (format: see rt/pak.c)
- *   kof2002um\KingOfFighters2002UM.exe.unpacked.exe   the user's own .exe
+ *   kof2002um\KingOfFighters2002UM.exe                the user's own .exe (GOG build)
  * The .wmv videos are converted to .mp4 with a small ffmpeg embedded as a resource.
  * Nothing from the game is included here.
  */
@@ -25,17 +25,15 @@
 
 #define IDR_FFMPEG 10
 #define IDI_APP 1
-#define EXE_IN  L"KingOfFighters2002UM.exe"
-#define EXE_OUT L"KingOfFighters2002UM.exe.unpacked.exe"
-#define MD5_GOOD "2d178b9377c7aca6d6e568a8ea6bf53a"   /* 2015 build without the Steam protection */
-#define MD5_ORIG "e7a78eb4f724f65f12084bfc6e12420b"   /* 2015 build as Steam installs it */
+#define EXE_NAME L"KingOfFighters2002UM.exe"
+#define MD5_GOG  "8f07db4701a6d3954d084e530059c213"   /* GOG build (2018), DRM-free */
 #define PATHN 1024
 #define ALIGN 512
 #define WM_STEP (WM_APP + 1)
 #define WM_DONE (WM_APP + 2)
 
 /* ---------------- texts ---------------- */
-enum { T_TITLE, T_DROP, T_OR, T_WORKING, T_CHECK, T_VIDEO, T_PAK, T_DONE, T_DONE2, T_OPEN, T_ERROR, T_AGAIN, T_NOGAME, T_WRONG, T_PROT,
+enum { T_TITLE, T_DROP, T_OR, T_WORKING, T_CHECK, T_VIDEO, T_PAK, T_DONE, T_DONE2, T_OPEN, T_ERROR, T_AGAIN, T_NOGAME, T_WRONG,
        T_NOEXE, T_WRITE, T_SPACE, T_CONV, T_READ, T_QUIT, T_PICK, T_N };
 static const wchar_t *EN[T_N] = {
     L"KOF 2002 UM for PS Vita - Prepare data",
@@ -51,8 +49,7 @@ static const wchar_t *EN[T_N] = {
     L"Something went wrong",
     L"Drop the folder again to retry",
     L"This is not the game folder. It must contain the Data folder and the .exe of the game.",
-    L"This version of the game does not work. You need the 2015 build: see \"Which game version do I need?\" in the README.",
-    L"The version is right, but the .exe still has the Steam protection. Put the one without it in the game folder, named " EXE_OUT L".",
+    L"This version of the game does not work. You need the GOG version: see \"Which game version do I need?\" in the README.",
     L"The game .exe is missing from this folder.",
     L"Could not write next to this program. Move it to another folder, such as the Desktop, and try again.",
     L"There is not enough free space. About 1.5 GB are needed on this drive.",
@@ -75,8 +72,7 @@ static const wchar_t *ES[T_N] = {
     L"Algo sali\u00f3 mal",
     L"Arrastra la carpeta otra vez para reintentar",
     L"Esta no es la carpeta del juego. Debe tener la carpeta Data y el .exe del juego.",
-    L"Esta versi\u00f3n del juego no funciona. Necesitas la de 2015: lee \"Which game version do I need?\" en el README.",
-    L"La versi\u00f3n es correcta, pero el .exe todav\u00eda tiene la protecci\u00f3n de Steam. Pon el que no la tiene en la carpeta del juego, con el nombre " EXE_OUT L".",
+    L"Esta versi\u00f3n del juego no funciona. Necesitas la de GOG: lee \"Which game version do I need?\" en el README.",
     L"Falta el .exe del juego en esta carpeta.",
     L"No se pudo escribir junto a este programa. Mu\u00e9velo a otra carpeta, como el Escritorio, e int\u00e9ntalo otra vez.",
     L"No hay espacio suficiente. Se necesitan unos 1.5 GB libres en este disco.",
@@ -258,15 +254,11 @@ static int find_game(const wchar_t *in, wchar_t *game){
     return ok;
 }
 static int find_exe(const wchar_t *game, wchar_t *exe){
-    static const wchar_t *const N[] = { EXE_OUT, EXE_IN };
-    char hex[33]; int seen = 0, orig = 0;
-    for (int i = 0; i < 2; i++){
-        join(exe, game, N[i]);
-        if (!is_file(exe) || !md5_file(exe, hex)) continue;
-        if (!strcmp(hex, MD5_GOOD)) return 1;
-        seen = 1; if (!strcmp(hex, MD5_ORIG)) orig = 1;
-    }
-    return fail(orig ? T_PROT : seen ? T_WRONG : T_NOEXE, NULL);
+    char hex[33];
+    join(exe, game, EXE_NAME);
+    if (!is_file(exe)) return fail(T_NOEXE, NULL);
+    if (!md5_file(exe, hex)) return fail(T_READ, EXE_NAME);
+    return strcmp(hex, MD5_GOG) ? fail(T_WRONG, NULL) : 1;
 }
 typedef struct { wchar_t name[128]; } Vid;
 static int vid_cmp(const void *a, const void *b){ return _wcsicmp(((const Vid *)a)->name, ((const Vid *)b)->name); }
@@ -372,7 +364,7 @@ static int work(void){
     }
     join(a, g_out, L"kof.pak");
     if (!make_pak(a)) return 0;
-    join(a, g_out, EXE_OUT);
+    join(a, g_out, EXE_NAME);
     if (!CopyFile(exe, a, FALSE)) return fail(T_WRITE, NULL);
     SetFileAttributes(a, FILE_ATTRIBUTE_NORMAL);
     delete_tmp(tmp);

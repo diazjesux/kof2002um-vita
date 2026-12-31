@@ -1,9 +1,15 @@
 # KOF 2002 UM - PS Vita port
-#   make EXE=path/to/KingOfFighters2002UM.exe.unpacked.exe
+#   make EXE=path/to/KingOfFighters2002UM.exe     (GOG, 2018 build, DRM-free)
 # Needs VitaSDK ($VITASDK) with vitaGL, vitaShaRK, SceShaccCgExt, libmathneon and taihen,
 # plus python3 and an x86-capable objdump (binutils) on the host.
-EXE     ?= in/KingOfFighters2002UM.exe.unpacked.exe
-EXE_MD5 := 2d178b9377c7aca6d6e568a8ea6bf53a
+EXE     ?= in/KingOfFighters2002UM.exe
+MD5_GOOD := 8f07db4701a6d3954d084e530059c213
+EXE_MD5 := $(firstword $(shell md5sum "$(EXE)" 2>/dev/null))
+ifneq ($(MAKECMDGOALS),clean)
+ifneq ($(EXE_MD5),$(MD5_GOOD))
+$(error Wrong or missing game .exe ($(EXE)): see 'Which game version do I need?' in the README)
+endif
+endif
 TITLE   := KOF200201
 
 ifndef VITASDK
@@ -13,7 +19,7 @@ CC     := $(VITASDK)/bin/arm-vita-eabi-gcc
 ARCH   := -mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard
 CFLAGS := -O2 -w -std=gnu11 -fno-strict-aliasing $(ARCH) -DKOF_GL \
           -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-error=incompatible-pointer-types
-RT     := main rt win32 win32b d3d9 gl_vita threads steam d3dx shader shader_cg plat_vita compat_vitagl prof gdifont xact fast movie_vita pak
+RT     := main rt win32 win32b d3d9 gl_vita threads steam galaxy d3dx shader shader_cg plat_vita compat_vitagl prof gdifont xact fast outline pages movie_vita pak
 RTO    := $(addprefix build/rt/,$(addsuffix .o,$(RT)))
 LIBS   := -lvitaGL -lvitashark -lSceShaccCgExt -lmathneon -ltaihen_stub -lSceShaccCg_stub -lSceKernelDmacMgr_stub \
           -lSceGxm_stub -lSceDisplay_stub -lSceCommonDialog_stub -lSceAppUtil_stub -lSceAppMgr_stub -lSceSysmodule_stub \
@@ -23,15 +29,14 @@ LIBS   := -lvitaGL -lvitashark -lSceShaccCgExt -lmathneon -ltaihen_stub -lSceSha
 all: kof2002um.vpk
 
 # 1. translate YOUR copy of the game to C (never redistribute what this generates)
-gen/.stamp: $(EXE) recomp.py extra_seeds.txt rt/rt.h
-	@echo "$(EXE_MD5)  $(EXE)" | md5sum -c - || { echo "Wrong game version: see 'Which game version do I need?' in the README"; exit 1; }
-	python3 recomp.py $(EXE) gen
-	cp rt/rt.h gen/rt.h
+gen/.stamp: $(EXE) recomp.py sse_ext.py extra_seeds.txt native_fn.txt rt/rt.h rt/sse.h rt/sse_impl.h
+	python3 recomp.py "$(EXE)" gen
+	cp rt/rt.h rt/sse.h rt/sse_impl.h gen/
 	touch $@
 
 # 2. the generated files are only known after step 1, so the rest runs in a second make
 kof2002um.vpk: gen/.stamp
-	$(MAKE) package
+	$(MAKE) package EXE="$(EXE)"
 
 GENO := $(patsubst gen/%.c,build/gen/%.o,$(wildcard gen/code_*.c)) build/gen/functable.o
 package: eboot.bin param.sfo

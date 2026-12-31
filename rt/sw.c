@@ -592,6 +592,15 @@ void sw_draw_up(u32 prim, u32 count, u32 vdata, u32 stride, u32 idata, u32 ifmt)
     T_DRAW += plat_time_us() - t;
 }
 
+static void quad_put(const QuadT *q, const float *off, int recolor, u32 color, u8 *d){
+    memcpy(d, q->v, sizeof q->v);
+    if (recolor) for (int i = 0; i < 4; i++) memcpy(d + i * QUAD_STRIDE + QUAD_COLOR, &color, 4);
+    S.vsc[0][3] = q->tx + off[0]; S.vsc[1][3] = q->ty + off[1];
+}
+void sw_draw_quads(const QuadT *q, int n, const float (*off)[2], int noff, int recolor, u32 color, u32 scratch){
+    for (int o = 0; o < noff; o++) for (int i = 0; i < n; i++){ quad_put(&q[i], off[o], recolor, color, MEM + scratch); sw_draw_up(5, 2, scratch, QUAD_STRIDE, 0, 0); }
+}
+
 /* ---------------- operaciones de superficie ---------------- */
 void sw_clear(u32 count, u32 rects, u32 flags, u32 color){
     u64 t0c = plat_time_us();

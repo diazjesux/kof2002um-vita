@@ -433,6 +433,7 @@ static int direct_read_ok(void){
 }
 static void ReadFile(void){
     u32 hh = ARG(0), buf = ARG(1), n = ARG(2), got = ARG(3);
+    { extern volatile int FILE_READ_FRAME; extern int SW_FRAME; FILE_READ_FRAME = SW_FRAME; }
     Handle *h = h_get(hh);
     u32 r = 0;
     long pos = (h && h->f) ? ftell(h->f) - h->base : -1;
@@ -548,6 +549,48 @@ static void RegOpenKeyExA(void){ RET(2, 5); }
 static void RegQueryValueExA(void){ RET(2, 6); }
 static void RegCloseKey(void){ RET(0, 1); }
 
+/* ---------------- APIs extra del exe de GOG (CRT de VS2013, versiones W) ---------------- */
+static u32 wtmp(u32 w){          /* UTF-16 del juego -> cadena ASCII nueva en memoria del juego */
+    if (!w) return 0;
+    char b[1024]; int i = 0;
+    for (; i < 1023; i++){ u16 c = RD16(w + 2 * i); if (!c) break; b[i] = c < 128 ? (char)c : '?'; }
+    b[i] = 0;
+    return gstrdup(b);
+}
+#define W2A_CALL(fnA) do { u32 _t = wtmp(ARG(0)); WR32(R.esp + 4, _t); fnA(); if (_t) gfree(_t); } while (0)
+static void CreateFileW(void){ W2A_CALL(CreateFileA); }
+static void DeleteFileW(void){ W2A_CALL(DeleteFileA); }
+static void CreateDirectoryW(void){ W2A_CALL(CreateDirectoryA); }
+static void CreateEventW(void){ CreateEventA(); }
+static void CreateSemaphoreW(void){ CreateSemaphoreA(); }
+static void OutputDebugStringW(void){ u32 t = wtmp(ARG(0)); if (t){ host_log("[dbg] %s", gptr(t)); gfree(t); } RET(0, 1); }
+static void DecodePointer(void){ RET(ARG(0), 1); }
+static void AreFileApisANSI(void){ RET(1, 0); }
+static void GetModuleHandleExW(void){ u32 out = ARG(2); if (out) WR32(out, ARG(1) ? FAKE_MOD : 0x400000); RET(1, 3); }
+static void GetModuleFileNameW(void){
+    const char *n = "C:\\KOF2002UM\\KingOfFighters2002UM.exe";
+    u32 buf = ARG(1), sz = ARG(2), i = 0;
+    for (; n[i] && i + 1 < sz; i++) WR16(buf + 2 * i, (u8)n[i]);
+    if (sz) WR16(buf + 2 * i, 0);
+    RET(i, 3);
+}
+static void GetStartupInfoW(void){ u32 p = ARG(0); memset(MEM + p, 0, 68); WR32(p, 68); RET(0, 1); }
+static void LoadLibraryExW(void){ u32 t = wtmp(ARG(0)); host_log("[KOF] LoadLibraryExW(%s)\n", t ? gptr(t) : "?"); if (t) gfree(t); SETERR(126); RET(0, 3); }
+static void SetFilePointerEx(void){
+    Handle *h = h_get(ARG(0));
+    long dist = (long)(s32)ARG(1); u32 outp = ARG(3), method = ARG(4);
+    if (!h || !h->f) RET(0, 5);
+    if (method == 0) fseek(h->f, h->base + dist, SEEK_SET);
+    else if (method == 2 && (h->limit || h->base)) fseek(h->f, h->base + h->limit + dist, SEEK_SET);
+    else fseek(h->f, dist, method == 1 ? SEEK_CUR : SEEK_END);
+    if (outp){ WR32(outp, (u32)(ftell(h->f) - h->base)); WR32(outp + 4, 0); }
+    RET(1, 5);
+}
+static void ReadConsoleW(void){ RET(0, 5); }
+static void EnumSystemLocalesW(void){ RET(1, 2); }
+static void GetDateFormatW(void){ RET(0, 6); }
+static void GetTimeFormatW(void){ RET(0, 6); }
+
 /* ---------------- tabla ---------------- */
 #define E(dll, fn) { dll "!" #fn, fn }
 static const struct { const char *name; gfn fn; } TABLE[] = {
@@ -593,16 +636,22 @@ static const struct { const char *name; gfn fn; } TABLE[] = {
     E("KERNEL32.dll", GetConsoleMode), E("KERNEL32.dll", GetConsoleCP), E("KERNEL32.dll", GetConsoleOutputCP),
     E("KERNEL32.dll", WriteConsoleA), E("KERNEL32.dll", WriteConsoleW), E("KERNEL32.dll", CreateProcessA),
     E("ADVAPI32.dll", RegOpenKeyExA), E("ADVAPI32.dll", RegQueryValueExA), E("ADVAPI32.dll", RegCloseKey),
+    E("KERNEL32.dll", CreateFileW), E("KERNEL32.dll", DeleteFileW), E("KERNEL32.dll", CreateDirectoryW), E("KERNEL32.dll", CreateEventW),
+    E("KERNEL32.dll", CreateSemaphoreW), E("KERNEL32.dll", OutputDebugStringW), E("KERNEL32.dll", EncodePointer), E("KERNEL32.dll", DecodePointer),
+    E("KERNEL32.dll", IsProcessorFeaturePresent), E("KERNEL32.dll", AreFileApisANSI), E("KERNEL32.dll", GetModuleHandleExW), E("KERNEL32.dll", GetModuleFileNameW),
+    E("KERNEL32.dll", GetStartupInfoW), E("KERNEL32.dll", LoadLibraryExW), E("KERNEL32.dll", SetFilePointerEx), E("KERNEL32.dll", ReadConsoleW),
+    E("KERNEL32.dll", EnumSystemLocalesW), E("KERNEL32.dll", GetDateFormatW), E("KERNEL32.dll", GetTimeFormatW),
 };
 
 extern const struct { const char *name; gfn fn; } TABLE2[], TABLE3[];
 extern const int TABLE2_N, TABLE3_N;
 
+extern gfn galaxy_lookup(const char *);
 gfn win32_lookup(const char *n){
     for (size_t i = 0; i < sizeof TABLE / sizeof TABLE[0]; i++) if (!strcmp(TABLE[i].name, n)) return TABLE[i].fn;
     for (int i = 0; i < TABLE2_N; i++) if (!strcmp(TABLE2[i].name, n)) return TABLE2[i].fn;
     for (int i = 0; i < TABLE3_N; i++) if (!strcmp(TABLE3[i].name, n)) return TABLE3[i].fn;
-    return NULL;
+    return galaxy_lookup(n);
 }
 
 void win32_init(void){

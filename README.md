@@ -4,7 +4,7 @@
 ### Unofficial PS Vita port
 
 ![Platform](https://img.shields.io/badge/platform-PS%20Vita-003791)
-![Game version](https://img.shields.io/badge/game-Steam%20build%202015-c8102e)
+![Game version](https://img.shields.io/badge/game-GOG%20(DRM--free)-c8102e)
 ![Game files](https://img.shields.io/badge/game%20files-not%20included-lightgrey)
 
 The PC version of KOF 2002 UM running on the PS Vita.<br>
@@ -13,10 +13,10 @@ It is not emulated: the original Windows program is translated to C and compiled
 </div>
 
 > [!IMPORTANT]
-> **This repository contains source code only.** There are no game files and no ready-made `.vpk`: you build it yourself from your own Steam copy of the game. Please don't ask for a compiled version.
+> **This repository contains source code only.** There are no game files and no ready-made `.vpk`: you build it yourself from your own GOG copy of the game. Please don't ask for a compiled version.
 
 > [!WARNING]
-> **This port needs the 2015 version of the game, not the one Steam installs today.** Read [Which game version do I need?](#which-game-version-do-i-need) before anything else.
+> **This port needs the GOG version of the game. The Steam version does not work.** Read [Which game version do I need?](#which-game-version-do-i-need) before anything else.
 
 ## Contents
 
@@ -49,7 +49,7 @@ Two files go in `ux0:data/kof2002um/` on the Vita's memory card. The steps below
 ```
 ux0:data/kof2002um/
 ├── kof.pak                                  (all the game data, about 1.2 GB)
-└── KingOfFighters2002UM.exe.unpacked.exe
+└── KingOfFighters2002UM.exe
 ```
 
 The `.vpk` is installed with VitaShell and can be deleted afterwards. The game adds its own files to this folder, such as settings and logs.
@@ -61,19 +61,18 @@ The `.vpk` is installed with VitaShell and can be deleted afterwards. The game a
 | **Console** | PS Vita with HENkaku or Ensō, and VitaShell |
 | **Shader compiler** | `libshacccg.suprx` in `ur0:data/`. If you don't have it, install it with [ShaRKBR33D](https://www.gamebrew.org/wiki/ShaRKBR33D_Vita) |
 | **Free space** | About 1.3 GB on `ux0:` |
-| **Game** | *The King of Fighters 2002 Unlimited Match* on Steam, **2015 build** |
+| **Game** | *The King of Fighters 2002 Unlimited Match* on **GOG** (DRM-free) |
 | **PC** | Windows 10 or 11 with [WSL](https://learn.microsoft.com/windows/wsl/install) (Ubuntu), about 3 GB free |
-| **PC tools** | [VitaSDK](https://vitasdk.org/) to compile (see step 2). Everything needed to prepare the game data is included |
+| **PC tools** | [VitaSDK](https://vitasdk.org/) to compile (see step 1). Everything needed to prepare the game data is included |
 
 ## Which game version do I need?
 
-You need the **2015 version** of the game, from before the 2020 update that added rollback netcode. The port is built from one exact `.exe`, so any other version will not work.
+You need the **GOG version**. It has no DRM, so its `.exe` is used as it is. The port is built from this exact file, so any other version will not work.
 
 | File | MD5 | Works? |
 |---|---|---|
-| `KingOfFighters2002UM.exe` from 2015 (4,748,304 bytes) | `e7a78eb4f724f65f12084bfc6e12420b` | ✅ |
-| The same file without the Steam protection (4,345,344 bytes) | `2d178b9377c7aca6d6e568a8ea6bf53a` | ✅ This is the one the port uses |
-| `KingOfFighters2002UM.exe` from 2020 or later (rollback netcode) | anything else | ❌ |
+| GOG `KingOfFighters2002UM.exe` (4,348,416 bytes) | `8f07db4701a6d3954d084e530059c213` | ✅ Used as it is |
+| Any Steam version | anything else | ❌ |
 
 To check yours, open PowerShell in the game folder and run:
 
@@ -83,17 +82,7 @@ Get-FileHash -Algorithm MD5 KingOfFighters2002UM.exe
 
 ## Installation
 
-### 1. Prepare the `.exe`
-
-You need the 2015 `KingOfFighters2002UM.exe` without the Steam protection. Save it in the game folder, next to the original, with this exact name:
-
-```
-KingOfFighters2002UM.exe.unpacked.exe
-```
-
-Its MD5 must be `2d178b9377c7aca6d6e568a8ea6bf53a`.
-
-### 2. Build the `.vpk`
+### 1. Build the `.vpk`
 
 Open Ubuntu (WSL) and install the tools:
 
@@ -107,7 +96,7 @@ vdpm vitaGL vitaShaRK SceShaccCgExt libmathneon taihen
 cd ..
 ```
 
-Download this repository, copy your `KingOfFighters2002UM.exe.unpacked.exe` into its `in/` folder, and run this inside the repository:
+Download this repository, copy your `KingOfFighters2002UM.exe` into its `in/` folder, and run this inside the repository:
 
 ```bash
 make -j4
@@ -118,7 +107,7 @@ The game is translated to C and compiled into `kof2002um.vpk`. The generated cod
 > [!CAUTION]
 > Don't share the `.vpk`, the `gen/` folder or your `.exe`. They contain code from the game. The `.gitignore` already keeps them out of the repository.
 
-### 3. Prepare the game data
+### 2. Prepare the game data
 
 1. Copy `prepare_data/KOF2002UM_PrepareData.exe` to any folder with about 1.5 GB free, such as the Desktop.
 2. Open it and **drop the game folder on the window**. You can also click the window to choose the folder.
@@ -133,7 +122,7 @@ The program creates the `kof2002um` folder right next to itself. It:
 
 Your original files are not modified. Windows may show a warning the first time, because the program is not digitally signed. Its source code is in `prepare_data/src/`.
 
-### 4. Copy it to the Vita
+### 3. Copy it to the Vita
 
 1. Connect the Vita to the PC, open VitaShell and press **SELECT** to start the USB connection.
 2. On the PC, open the memory card and go to its `data` folder. This is `ux0:data/`.
@@ -141,7 +130,7 @@ Your original files are not modified. Windows may show a warning the first time,
 
 Check that you end up with `ux0:data/kof2002um/kof.pak`, and not `ux0:data/kof2002um/kof2002um/kof.pak`.
 
-### 5. Install the port
+### 4. Install the port
 
 Copy the `kof2002um.vpk` you built to the Vita, install it with VitaShell and start **KOF 2002 UM** from the home screen.
 
@@ -169,11 +158,14 @@ Create an **empty file** with one of these names (no extension) in `ux0:data/kof
 |---|---|
 | `modo_2002` | Always starts in the original KOF 2002 mode, without holding L |
 | `pantalla_640x480` | Plain 4:3 picture without border art |
+| `contorno_original` | Draws menu text outlines the original, slower way. Only useful if menu text looks wrong |
+| `paginas_original` | Loads sprite pages the original, slower way. Only useful if characters or backgrounds look wrong |
 
 The port raises the CPU to 444 MHz if it is running slower. If you use an overclocking plugin with a higher speed, it is left alone.
 
 ## Known issues
 
+- The main menu runs at about 40 fps. Fights run at 60 fps.
 - Short frame rate drops while the game loads data from the memory card.
 - One effect on the victory screen may be missing, because its shader doesn't compile on the Vita.
 - Two-player versus and online play are not available.
@@ -183,9 +175,9 @@ The port raises the CPU to 444 MHz if it is running slower. If you use an overcl
 
 | Problem | Try this |
 |---|---|
-| The program says the game version doesn't work | You need the 2015 version. See [Which game version do I need?](#which-game-version-do-i-need) |
+| The program says the game version doesn't work | You need the GOG version. See [Which game version do I need?](#which-game-version-do-i-need) |
 | The game closes at startup or shows a black screen | Check that `libshacccg.suprx` is in `ur0:data/`, and that the folder matches [Where do the files go?](#where-do-the-files-go) |
-| `make` says *Wrong game version* | The `.exe` in `in/` is not the 2015 build, or still has the Steam protection. Check its MD5 |
+| `make` says *Wrong game version* | The `.exe` in `in/` is not the GOG one. Check its MD5 |
 | The log says `[pak] ERROR` | `kof.pak` was not copied completely. Copy it again |
 | Videos don't play | Prepare the data again and copy the new `kof.pak` |
 
@@ -196,9 +188,12 @@ The port raises the CPU to 444 MHz if it is running slower. If you use an overcl
 | Path | Contents |
 |---|---|
 | `recomp.py` | Static recompiler: 32-bit x86 Windows program → C |
-| `extra_seeds.txt` | Function addresses the recompiler can't find by itself |
-| `rt/` | Runtime: Windows, Direct3D 9, XACT audio, video, input and Steam replacements |
+| `extra_seeds.txt` | Function addresses the recompiler can't find by itself (`tools/find_seeds.py` lists candidates) |
+| `native_fn.txt`, `rt/game_addr.h` | Addresses of the functions replaced by native versions |
+| `rt/` | Runtime: Windows, Direct3D 9, XACT audio, video, input and GOG Galaxy replacements |
 | `rt/fast.c` | Native versions of slow game functions, plus patches |
+| `rt/outline.c` | Draws menu text outlines in one go instead of eight passes |
+| `rt/pages.c` | Keeps sprite pages in memory instead of uploading them every frame |
 | `rt/pak.c` | Reads the game data from `kof.pak`. Loose files in `Data/` also work and take priority |
 | `rt/plat_pc.c`, `rt/sw.c` | Linux test platform and software renderer, not used in the Vita build |
 | `prepare_data/` | Windows program that prepares the game data, with its source code in `src/` |
@@ -209,7 +204,7 @@ Comments in the source code are in Spanish.
 ## How it works
 
 1. **Recompilation.** `recomp.py` disassembles the game and writes each x86 function as a C function that works on emulated registers and memory. The C code is then compiled for the Vita's ARM processor.
-2. **Runtime.** The game still expects Windows, so `rt/` provides its own version of each function it calls: files, threads, timing, input and Steam.
+2. **Runtime.** The game still expects Windows, so `rt/` provides its own version of each function it calls: files, threads, timing, input and GOG Galaxy.
 3. **Graphics.** Direct3D 9 calls are converted to vitaGL. The game's shaders are translated to Cg, compiled on the console and saved in `cache2/`.
 4. **Audio.** A custom XACT mixer runs on its own CPU core and streams music from the memory card.
 5. **Game data.** The original `.exe` is loaded at startup because it also holds tables and other data the game needs.
@@ -225,4 +220,4 @@ Comments in the source code are in Spanish.
 
 ## Legal
 
-This is a non-commercial fan project. It is not affiliated with or endorsed by SNK, Code Mystics, Valve or Sony. *The King of Fighters* and all related names, characters and art belong to SNK. Please [buy the game on Steam](https://store.steampowered.com/app/222440/) to use this port.
+This is a non-commercial fan project. It is not affiliated with or endorsed by SNK, Code Mystics, GOG or Sony. *The King of Fighters* and all related names, characters and art belong to SNK. Please buy the game on GOG to use this port.

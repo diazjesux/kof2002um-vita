@@ -11,7 +11,7 @@ if [ ! -f "$HERE/ffmpeg.exe" ]; then
     (cd "$FF" && PKG_CONFIG_LIBDIR="$P/lib/pkgconfig" ./configure --arch=x86_64 --target-os=mingw32 --cross-prefix=$H- \
         --pkg-config=pkg-config --pkg-config-flags=--static --enable-gpl --enable-libx264 --disable-everything --disable-autodetect \
         --disable-doc --disable-ffplay --disable-ffprobe --disable-network --disable-debug --enable-small \
-        --enable-decoder=wmv3,wmav2 --enable-parser=vc1 --enable-demuxer=asf --enable-muxer=mp4 --enable-encoder=libx264,aac \
+        --enable-decoder=wmv1,wmv3,wmav2,wmapro --enable-parser=vc1 --enable-demuxer=asf --enable-muxer=mp4 --enable-encoder=libx264,aac \
         --enable-protocol=file --enable-filter=scale,setsar,format,aresample,aformat,null,anull --enable-bsf=aac_adtstoasc \
         --enable-swscale --enable-swresample --extra-ldflags=-static --extra-libs="-static -lpthread" && make -j4)
     cp "$FF/ffmpeg.exe" "$HERE/"

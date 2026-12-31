@@ -342,7 +342,7 @@ static void *game_main(void *unused){
     (void)unused;
     int argc = g_argc; char **argv = g_argv;
     GAME_DIR = plat_game_dir();
-    snprintf(exe_path, sizeof exe_path, "%s/KingOfFighters2002UM.exe.unpacked.exe", GAME_DIR);
+    snprintf(exe_path, sizeof exe_path, "%s/KingOfFighters2002UM.exe", GAME_DIR);
     const char *exe = argc > 1 ? argv[1] : exe_path;
     if (argc > 2) GAME_DIR = argv[2];
     if (getenv("KOF_LOG")) LOG_API = 1;

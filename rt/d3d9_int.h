@@ -68,6 +68,13 @@ static inline u32 fmt_offset(u32 f, u32 x, u32 y, u32 pitch){
     return y * pitch + x * fmt_bpp(f) / 8;
 }
 
+/* rectangulos ya capturados (outline.c): 4 vertices float3 + color + uv, y la traslacion de su matriz */
+#define QUAD_STRIDE 24
+#define QUAD_COLOR 12
+typedef struct { u8 v[4 * QUAD_STRIDE]; float tx, ty; } QuadT;
+extern int (*DRAW_CAPTURE)(u32 prim, u32 count, u32 vdata, u32 stride);
+void sw_draw_quads(const QuadT *q, int n, const float (*off)[2], int noff, int recolor, u32 color, u32 scratch);
+
 /* dibujador por software */
 void sw_init(void);
 void sw_clear(u32 count, u32 rects, u32 flags, u32 color);

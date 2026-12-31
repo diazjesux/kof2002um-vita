@@ -67,11 +67,12 @@ void trap(u32 a){
     exit(4);
 }
 
-/* sin SSE2: el CRT usa sus rutas x87 */
+/* el .exe esta compilado con SSE2 (no SSE3 ni SSE4) */
+#define CPU_EDX 0x06808001u   /* fpu, tsc, cmov, mmx, sse, sse2 */
 void cpuid_impl(void){
     u32 leaf = R.eax;
     if (leaf == 0){ R.eax = 1; R.ebx = 0x756e6547; R.edx = 0x49656e69; R.ecx = 0x6c65746e; }
-    else { R.eax = 0x00000633; R.ebx = 0; R.ecx = 0; R.edx = 0x00808001 /* fpu, tsc, cmov */; }
+    else { R.eax = 0x00000633; R.ebx = 0; R.ecx = 0; R.edx = CPU_EDX; }
 }
 
 double fpu_round(double v){

@@ -2,11 +2,15 @@
 """recomp.py - recompilador estatico x86 (PE32) -> C para KOF 2002 UM.
 
 Uso: python3 recomp.py in/kof.exe out/
-Genera: out/funcs.h, out/code_NNN.c, out/functable.c, out/imports.txt, out/report.txt
+Genera: out/funcs.h, out/code_NNN.c, out/functable.c, out/imports.c, out/report.txt
+NATIVE_FN = {0x6d0724, 0x6ac300, 0x6ce2a0, 0x6d1990, 0x6b5f30, 0x676460, 0x6b3270, 0x6b2280, 0x6aae30, 0x6abc20, 0x6a9fe0}   # versiones nativas en rt/fast.c
 """
 import re, sys, os, struct, subprocess, collections, bisect
-
-NATIVE_FN = {0x6d0724, 0x6ac300, 0x6ce2a0, 0x6d1990, 0x6b5f30, 0x676460, 0x6b3270, 0x6b2280, 0x6aae30, 0x6abc20, 0x6a9fe0}   # versiones nativas en rt/fast.c
+TAG = os.environ.get('RECOMP_TAG', '')          # modulo extra (p. ej. 'enh' para enhance.dll)
+SUF = ('_' + TAG) if TAG else ''
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_NF = os.path.join(_HERE, 'native_fn%s.txt' % SUF)
+NATIVE_FN = set(int(l.split()[0], 16) for l in open(_NF) if l.strip() and not l.startswith('#')) if os.path.exists(_NF) else set()
 
 EXE = sys.argv[1]
 OUT = sys.argv[2]
@@ -78,7 +82,7 @@ while True:
 
 # ------------------------------------------------------------------ desensamblado
 LINE = re.compile(r'^\s*([0-9a-f]+):\t(.*)$')
-PREFIXES = {'rep', 'repz', 'repnz', 'repe', 'repne', 'lock', 'data16', 'addr16'}
+PREFIXES = {'bnd', 'notrack', 'rep', 'repz', 'repnz', 'repe', 'repne', 'lock', 'data16', 'addr16'}
 
 
 class Ins:
@@ -116,8 +120,9 @@ def parse_lines(lines):
         toks = txt.split(None, 1)
         if not toks:
             continue
-        if toks[0] in PREFIXES and len(toks) > 1:
-            ins.prefix = toks[0]
+        while toks[0] in PREFIXES and len(toks) > 1:
+            if toks[0] not in ('bnd', 'notrack') and not (toks[0] == 'data16' and ins.prefix == 'data16'):
+                ins.prefix = toks[0]
             toks = toks[1].split(None, 1)
         ins.mn = toks[0]
         ins.ops = split_ops(toks[1]) if len(toks) > 1 else []
@@ -190,8 +195,21 @@ def plausible_start(v):
     i = bisect.bisect_left(LINEAR, v)
     if i == 0:
         return True
-    prev = DB[LINEAR[i - 1]]
-    return prev.addr + prev.length == v and prev.mn in ('ret', 'jmp', 'int3')
+    k = i - 1
+    while k >= 0:
+        prev = DB[LINEAR[k]]
+        if prev.addr + prev.length != (DB[LINEAR[k + 1]].addr if k + 1 < len(LINEAR) else v):
+            return False
+        # relleno entre funciones (MSVC alinea con lea r,[r+0] / nop / int3)
+        if prev.mn == 'nop' or prev.mn == 'int3' or (prev.mn == 'lea' and re.match(r'^(\w+),\[\1\+(0x)?0\]$', ''.join(prev.ops).replace(' ', '')) is not None) \
+           or (prev.mn == 'lea' and len(prev.ops) == 2 and prev.ops[1].replace(' ', '') in ('[%s+0x0]' % prev.ops[0], '[%s+eiz*1+0x0]' % prev.ops[0], '[%s]' % prev.ops[0])) \
+           or (prev.mn == 'mov' and len(prev.ops) == 2 and prev.ops[0] == prev.ops[1]) or (prev.mn == 'xchg' and prev.ops == ['ax', 'ax']):
+            if prev.mn == 'int3':
+                return True
+            k -= 1
+            continue
+        return prev.mn in ('ret', 'jmp', 'int3')
+    return True
 
 
 JTARGETS = set()
@@ -228,8 +246,9 @@ def good_seed(v):
 
 
 WEAK = set()
-if os.path.exists('extra_seeds.txt'):
-    for l in open('extra_seeds.txt'):
+_ES = os.path.join(_HERE, 'extra_seeds%s.txt' % SUF)
+if os.path.exists(_ES):
+    for l in open(_ES):
         l = l.split('#')[0].strip()
         if l:
             STRONG.add(int(l, 16))
@@ -239,6 +258,24 @@ for name, sva, vs, ro, rs in SECTIONS:
             v = struct.unpack_from('<I', DATA, ro + off)[0]
             if good_seed(v):
                 WEAK.add(v)
+            elif is_text(v) and v in DB and plausible_start(v) and off >= 4 and off + 8 <= min(vs, rs):
+                # tabla de punteros a codigo (p. ej. despachos de la libreria matematica x87)
+                a = struct.unpack_from('<I', DATA, ro + off - 4)[0]
+                b = struct.unpack_from('<I', DATA, ro + off + 4)[0]
+                if is_text(a) or is_text(b):
+                    WEAK.add(v)
+# tablas empaquetadas (sin alinear) de 3+ punteros seguidos a codigo
+for name, sva, vs, ro, rs in SECTIONS:
+    if name in ('.rdata', '.data'):
+        n = min(vs, rs)
+        for off in range(0, n - 12):
+            if off % 4 == 0:
+                continue
+            v0, v1, v2 = struct.unpack_from('<III', DATA, ro + off)
+            if is_text(v0) and is_text(v1) and is_text(v2):
+                for v in (v0, v1, v2):
+                    if v in DB and plausible_start(v):
+                        WEAK.add(v)
 for a in LINEAR:
     for o in DB[a].ops:
         for h in re.findall(r'0x([0-9a-f]{6,8})', o):
@@ -479,7 +516,7 @@ def emit_ins(ins, ctx):
     """devuelve codigo C para una instruccion que NO es de control de flujo"""
     mn, pfx = ins.mn, ins.prefix
     nxt = ins.addr + ins.length
-    if pfx in ('lock', 'data16', 'addr16') and mn not in ('mov','cmpxchg', 'xadd', 'xchg', 'inc', 'dec', 'add', 'sub', 'or', 'and'):
+    if pfx in ('lock', 'data16', 'addr16') and mn not in ('nop', 'mov','cmpxchg', 'xadd', 'xchg', 'inc', 'dec', 'add', 'sub', 'or', 'and'):
         raise Unsupported('prefix ' + pfx)
     if pfx in ('rep', 'repz', 'repe', 'repnz', 'repne') and mn not in ('movs', 'stos', 'lods', 'cmps', 'scas', 'ret'):
         raise Unsupported('rep ' + mn)
@@ -678,7 +715,14 @@ def emit_ins(ins, ctx):
         return string_op(ins, ops)
     if mn.startswith('f'):
         return fpu(ins, ops)
-    return sse(ins, ops)
+    try:
+        return sse(ins, ops)
+    except Unsupported:
+        import sse_ext
+        try:
+            return sse_ext.sse_ext(ins, ops, wr, rd)
+        except sse_ext.Unsupported as e:
+            raise Unsupported(str(e))
 
 
 def string_op(ins, ops):
@@ -1061,6 +1105,49 @@ def jump_table(ins, idx_addr):
     return out
 
 
+FL_KILL = {'add', 'sub', 'cmp', 'test', 'and', 'or', 'xor', 'neg', 'imul', 'mul', 'comiss', 'ucomiss', 'comisd',
+           'ucomisd', 'fcomi', 'fcomip', 'fucomi', 'fucomip', 'sahf', 'popf', 'xadd', 'cmpxchg'}
+FL_USE = re.compile(r'^(j(?!mp|ecxz|cxz)\w+|set\w+|cmov\w+|fcmov\w+|adc|sbb|pushf\w?|lahf|rcl|rcr|loope|loopne|into|cmc|salc)$')
+_FL = {}
+
+
+def flags_live(t):
+    """True si el codigo en t puede leer banderas (CF, ZF...) puestas antes de llegar a t"""
+    if t in _FL:
+        return _FL[t]
+    seen, work, live = set(), [t], False
+    while work and not live:
+        a = work.pop()
+        while a not in seen:
+            seen.add(a)
+            ins = decode(a) if is_text(a) else None
+            if ins is None or ins.length is None or len(seen) > 200 or FL_USE.match(ins.mn):
+                live = True
+                break
+            if ins.mn in FL_KILL or ins.mn in ('call', 'ret', 'retf', 'int3', 'hlt', 'ud2', 'int', 'iret', 'int1', '(bad)'):
+                break
+            if ins.prefix in ('repz', 'repnz', 'repe', 'repne') and ins.mn.startswith(('cmps', 'scas')):
+                live = True          # con ecx = 0 no cambia las banderas
+                break
+            if ins.mn == 'jmp':
+                a = direct_target(ins.ops[0])
+                if a is None:
+                    break
+                continue
+            if ins.mn in ('jecxz', 'loop'):
+                work.append(direct_target(ins.ops[0]))
+            a += ins.length
+    _FL[t] = live
+    return live
+
+
+def tail_ok(t):
+    """un salto a t puede ser una llamada final a f_t: las banderas no cruzan funciones, asi que a una
+    entrada debil (puntero en datos, quiza una etiqueta interna) solo se salta si no las necesita.
+    Si no, el codigo de t se copia dentro de la funcion (correcto, pero ocupa mas)."""
+    return t in BOUND and (t in STRONG or not flags_live(t))
+
+
 def build(entry):
     seen = {}
     labels = set()
@@ -1084,7 +1171,7 @@ def build(entry):
             if mn == 'jmp':
                 t = direct_target(ins.ops[0])
                 if t is not None:
-                    if t != entry and t in BOUND:
+                    if t != entry and tail_ok(t):
                         tails.add(t)
                     elif is_text(t):
                         labels.add(t); work.append(t)
@@ -1098,11 +1185,11 @@ def build(entry):
             if JCC.match(mn) or mn in ('loop', 'loope', 'loopne', 'jecxz'):
                 t = direct_target(ins.ops[0])
                 if t is not None:
-                    if t != entry and t in BOUND:
+                    if t != entry and tail_ok(t):
                         tails.add(t)
                     elif is_text(t):
                         labels.add(t); work.append(t)
-            if nxt != entry and nxt in BOUND:
+            if nxt != entry and tail_ok(nxt):
                 tails.add(nxt)
                 break
             a = nxt
@@ -1244,26 +1331,45 @@ ALL = [e for e, _, _ in results]
 fixed = results
 
 # ------------------------------------------------------------------ salida
-with open(os.path.join(OUT, 'funcs.h'), 'w') as f:
+
+import io as _io
+class _WIC(_io.StringIO):
+    """escribe el archivo solo si cambio (para que make no recompile todo)"""
+    def __init__(self, path): super().__init__(); self.path = path
+    def __enter__(self): return self
+    def __exit__(self, *a):
+        new = self.getvalue()
+        try:
+            old = open(self.path).read()
+        except OSError:
+            old = None
+        if old != new:
+            open(self.path, 'w').write(new)
+
+with _WIC(os.path.join(OUT, 'funcs.h')) as f:
     f.write('#include "rt.h"\n')
     for e in ALL:
         f.write('void f_%x(void);\n' % e)
 
-PER = 250
-nfiles = 0
-for i in range(0, len(fixed), PER):
-    with open(os.path.join(OUT, 'code_%03d.c' % nfiles), 'w') as f:
+BIN = 0x8000   # un archivo por cada 32 KB de .text: agregar una funcion solo cambia su archivo
+bins = collections.defaultdict(list)
+for e, text, n in fixed:
+    bins[(e - TEXT_LO) // BIN].append(text)
+for fn in os.listdir(OUT):
+    if fn.startswith('code_') and fn.endswith('.c') and int(fn[5:-2]) not in bins:
+        os.remove(os.path.join(OUT, fn))
+for b, texts in bins.items():
+    with _WIC(os.path.join(OUT, 'code_%03d.c' % b)) as f:
         f.write('#include "funcs.h"\n#pragma GCC diagnostic ignored "-Wunused-label"\n')
-        for e, text, n in fixed[i:i + PER]:
+        for text in texts:
             f.write(text + '\n\n')
-    nfiles += 1
 
-with open(os.path.join(OUT, 'functable.c'), 'w') as f:
-    f.write('#include "funcs.h"\nconst u32 FT_ADDR[] = {\n')
+with _WIC(os.path.join(OUT, 'functable.c')) as f:
+    f.write('#include "funcs.h"\nconst u32 FT_ADDR%s[] = {\n' % SUF)
     f.write(',\n'.join('0x%xu' % e for e in ALL))
-    f.write('};\nconst gfn FT_FN[] = {\n')
+    f.write('};\nconst gfn FT_FN%s[] = {\n' % SUF)
     f.write(',\n'.join('f_%x' % e for e in ALL))
-    f.write('};\nconst int FT_N = %d;\nconst u32 ENTRY_POINT = 0x%xu;\n' % (len(ALL), ENTRY))
+    f.write('};\nconst int FT_N%s = %d;\nconst u32 ENTRY_POINT%s = 0x%xu;\n' % (SUF, len(ALL), SUF, ENTRY))
 
 with open(os.path.join(OUT, 'imports.txt'), 'w') as f:
     for slot in sorted(IMPORTS):

@@ -36,6 +36,7 @@ It is not emulated: the original Windows program is translated to C and compiled
 
 ## Features
 
+- Runs smoothly in fights, menus and the victory screen.
 - Single-player modes, with music, voices and sound effects.
 - Intro and ending videos, played by the Vita's own video player.
 - Widescreen: menus fill the screen, and fights are 4:3 with the game's border art on the sides.
@@ -165,7 +166,6 @@ The port raises the CPU to 444 MHz if it is running slower. If you use an overcl
 
 ## Known issues
 
-- The main menu runs at about 40 fps. Fights run at 60 fps.
 - Short frame rate drops while the game loads data from the memory card.
 - One effect on the victory screen may be missing, because its shader doesn't compile on the Vita.
 - Two-player versus and online play are not available.
